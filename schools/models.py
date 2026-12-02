@@ -1,5 +1,6 @@
 
 from django.db import models
+from django.core.validators import FileExtensionValidator
 
 
 class School(models.Model):
@@ -20,3 +21,30 @@ class School(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class SchoolDocument(models.Model):
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name="documents"
+    )
+
+    title = models.CharField(max_length=150)
+
+    file = models.FileField(
+        upload_to="schools/documents/%Y/%m/",
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=[
+                    "pdf", "doc", "docx",
+                    "png", "jpg", "jpeg"
+                ]
+            )
+        ]
+    )
+
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.title} - {self.school.name}"

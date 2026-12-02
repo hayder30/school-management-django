@@ -3,6 +3,9 @@ from django.contrib.auth import get_user_model
 
 from rest_framework.test import APITestCase
 from rest_framework import status
+from django.core.files.uploadedfile import SimpleUploadedFile
+from .models import SchoolDocument
+
 
 from .models import School
 
@@ -94,3 +97,92 @@ class SchoolCRUDTests(APITestCase):
             response.status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+class SchoolDocumentTests(APITestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="documentadmin",
+            password="StrongPass2026!",
+            role=User.Role.ADMIN,
+        )
+
+        self.user = User.objects.create_user(
+            username="documentuser",
+            password="StrongPass2026!",
+        )
+
+        self.school = School.objects.create(
+            name="Document School",
+            address="Tunis",
+            student_count=200,
+        )
+
+    def test_admin_can_upload_document(self):
+        self.client.force_authenticate(user=self.admin)
+
+        uploaded_file = SimpleUploadedFile(
+            "school.pdf",
+            b"%PDF-1.4 Test document content",
+            content_type="application/pdf",
+        )
+
+        response = self.client.post(
+            "/api/documents/",
+            {
+                "school": self.school.id,
+                "title": "School Document",
+                "file": uploaded_file,
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 201)
+
+        self.assertEqual(
+            SchoolDocument.objects.count(),
+            1
+        )
+
+    def test_normal_user_cannot_upload_document(self):
+        self.client.force_authenticate(user=self.user)
+
+        uploaded_file = SimpleUploadedFile(
+            "school.pdf",
+            b"%PDF-1.4 Test document content",
+            content_type="application/pdf",
+        )
+
+        response = self.client.post(
+            "/api/documents/",
+            {
+                "school": self.school.id,
+                "title": "Unauthorized document",
+                "file": uploaded_file,
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_upload_rejects_large_file(self):
+        self.client.force_authenticate(user=self.admin)
+
+        uploaded_file = SimpleUploadedFile(
+            "large.pdf",
+            b"x" * (10 * 1024 * 1024 + 1),
+            content_type="application/pdf",
+        )
+
+        response = self.client.post(
+            "/api/documents/",
+            {
+                "school": self.school.id,
+                "title": "Large document",
+                "file": uploaded_file,
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
